@@ -1,93 +1,131 @@
-# Explicação Simples do Projeto — Advice Slip API em Português
+# Passo a Passo: Como o Projeto Foi Feito
 
-Este projeto busca **10 conselhos aleatórios** na [Advice Slip API](https://api.adviceslip.com/), traduz cada um do inglês para o português usando a biblioteca `deep-translator` e exibe tudo em uma página **HTML estilizada com CSS**.
+Este documento explica, de forma simples e passo a passo, como foi construído o projeto que consome **10 conselhos da [Advice Slip API](https://api.adviceslip.com/)**, traduz cada um do inglês para o português com `deep-translator` e exibe o resultado em uma página **HTML estilizada com CSS**.
 
 ---
 
-## Estrutura de Arquivos
+## Estrutura Final da Pasta
 
 ```text
 messias/
-├── api_advice.py      # Entrada separada da API + tradução
-├── main.py            # Gera o arquivo index.html com os 10 conselhos
-├── style.css          # Estilos visuais (cores, grade e cartões)
-├── index.html         # Página final gerada para abrir no navegador
-├── requirements.txt   # Bibliotecas Python usadas no projeto
-└── EXPLICACAO.md      # Este guia explicativo
+├── api_advice.py      # Passo 2: entrada da API + tradução
+├── style.css          # Passo 3: estilos da página e dos cartões
+├── main.py            # Passo 4: junta os dados e gera o index.html
+├── index.html         # Passo 5: página HTML final exibida no navegador
+├── requirements.txt   # Passo 1: lista de bibliotecas Python usadas
+├── .gitignore         # Passo 6: arquivos ignorados no Git (.venv, cache)
+└── EXPLICACAO.md      # Este guia passo a passo
 ```
 
 ---
 
-## Como cada arquivo funciona
+## Passo 1 — Configurar o Ambiente e as Bibliotecas (`requirements.txt`)
 
-### 1. `api_advice.py` (Entrada da API e Tradução)
-É o arquivo separado responsável apenas por **buscar e traduzir os dados**, mantendo essa lógica isolada da parte visual (HTML/CSS).
+Para começar, definimos as duas bibliotecas externas necessárias no arquivo `requirements.txt`:
 
-- **`traduzir_para_portugues(texto)`**:
-  Usa o `GoogleTranslator` da biblioteca `deep_translator`:
-  ```python
-  trad = GoogleTranslator(source="english", target="portuguese").translate(texto)
-  ```
-  > **Proteção contra limite de requisições (HTTP 429):** Se o Google Translate limitar temporariamente as requisições (`TooManyRequests`), a função troca automaticamente para o `MyMemoryTranslator` (que também faz parte do `deep_translator`), evitando que o programa quebre.
+- **`requests`**: faz as requisições HTTP (`GET`) para buscar os dados na API.
+- **`deep-translator`**: traduz os conselhos do inglês para o português.
 
-- **`buscar_conselho_por_id(slip_id, session)`**:
-  Faz uma requisição `GET` para `https://api.adviceslip.com/advice/{id}` e devolve o objeto `slip` (contendo `id` e `advice`). Se o ID não existir, a API devolve uma chave `message`, e a função retorna `None` para ignorar esse ID.
-
-- **`buscar_conselhos(quantidade=10)`**:
-  1. Cria uma lista embaralhada de IDs (`1` até `224`) para escolher conselhos aleatórios sem repetição.
-  2. Busca um por um até completar 10 conselhos válidos.
-  3. Traduz cada conselho para o português e devolve uma lista de dicionários no formato:
-     ```python
-     {
-         "id": 42,
-         "original": "Texto em inglês...",
-         "traduzido": "Texto em português..."
-     }
-     ```
-
-> **Por que usar `/advice/{id}` em vez de `/advice`?**  
-> O endpoint `/advice` guarda o mesmo conselho em cache por **2 segundos**. Buscando por IDs embaralhados (`/advice/{id}`), conseguimos **10 conselhos diferentes** sem precisar travar o programa esperando 2 segundos a cada chamada.
-
----
-
-### 2. `main.py` (Gerador do HTML)
-É o arquivo principal que junta os dados vindos da API com o visual da página:
-
-1. Importa `buscar_conselhos` do arquivo separado `api_advice.py`.
-2. Pede **10 conselhos** traduzidos.
-3. Usa `montar_cards_html()` para transformar cada conselho em um bloco `<article class="card-conselho">` (usando `html.escape` para evitar que aspas ou caracteres especiais quebrem o HTML).
-4. Usa `gerar_html()` para montar a estrutura completa da página ligada ao `style.css` e salva tudo em `index.html`.
-
----
-
-### 3. `style.css` (Visual da Página)
-Define a aparência dos conselhos na tela:
-- **Grade responsiva (`display: grid`)**: organiza os 10 cartões automaticamente conforme o tamanho da tela (computador, tablet ou celular).
-- **Cartões (`.card-conselho`)**: fundo branco, bordas arredondadas, sombra suave e leve animação ao passar o mouse (`:hover`).
-- **Hierarquia visual**: destaca o conselho traduzido em português em fonte maior e exibe o texto original em inglês abaixo, em tom mais suave, para comparação.
-
----
-
-### 4. `index.html` (Resultado Final)
-É gerado automaticamente pelo `main.py`. Basta abrir esse arquivo no navegador (Chrome, Edge, Firefox) para ver os 10 conselhos traduzidos e estilizados. Sempre que quiser **10 novos conselhos**, basta rodar o `main.py` novamente.
-
----
-
-## Como executar o projeto
-
-No terminal (PowerShell), dentro da pasta `messias`:
+Criamos um ambiente virtual (`.venv`) para isolar essas bibliotecas do restante do computador e instalamos as dependências:
 
 ```powershell
-# 1. Criar e ativar o ambiente virtual
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# 2. Instalar as dependências
 pip install -r requirements.txt
+```
 
-# 3. Executar o script para buscar, traduzir e gerar o HTML
+---
+
+## Passo 2 — Criar a Entrada Separada da API e a Tradução (`api_advice.py`)
+
+Em vez de misturar o acesso à API com a montagem do HTML, isolamos toda a lógica de dados em um arquivo próprio: **`api_advice.py`**.
+
+### 2.1. Como buscamos 10 conselhos sem repetição
+A Advice Slip API possui dois endpoints úteis:
+- `GET https://api.adviceslip.com/advice` — retorna um conselho aleatório, mas mantém cache de **2 segundos** (chamadas rápidas seguidas repetem o mesmo conselho).
+- `GET https://api.adviceslip.com/advice/{id}` — retorna o conselho de um ID específico sem esse bloqueio de cache.
+
+Por isso, fizemos assim:
+1. Criamos uma lista com os IDs conhecidos (`1` até `224`) e embaralhamos com `random.shuffle()`.
+2. Na função `buscar_conselho_por_id(slip_id, session)`, chamamos `https://api.adviceslip.com/advice/{id}` e lemos o JSON retornado.
+3. Se o ID não existir, a API devolve a chave `"message"` em vez de `"slip"`; nesse caso, ignoramos e passamos para o próximo ID até completar **10 conselhos válidos**.
+
+### 2.2. Como traduzimos cada conselho para o português
+Na função `traduzir_para_portugues(texto)`, usamos o `GoogleTranslator` da biblioteca `deep_translator`:
+
+```python
+from deep_translator import GoogleTranslator
+
+trad = GoogleTranslator(source="english", target="portuguese").translate(texto)
+```
+
+> **Detalhe importante (tratamento de erro HTTP 429):**  
+> Como o Google Translate pode limitar requisições seguidas retornando `TooManyRequests`, adicionamos um `try/except`: se esse limite acontecer, o código avisa no terminal e troca automaticamente para o `MyMemoryTranslator` (também incluído no `deep_translator`), garantindo que os 10 conselhos sejam traduzidos sem interromper o programa.
+
+### 2.3. O que o arquivo devolve
+A função `buscar_conselhos(quantidade=10)` retorna uma lista de 10 dicionários prontos para uso:
+
+```python
+{
+    "id": 28,
+    "original": "When you're looking up at birds flying overhead, keep your mouth closed.",
+    "traduzido": "Quando você estiver olhando para os pássaros voando acima de você, mantenha a boca fechada."
+}
+```
+
+---
+
+## Passo 3 — Estilizar a Página com CSS (`style.css`)
+
+Em seguida, criamos o arquivo **`style.css`** separado para cuidar apenas da aparência visual:
+
+- **Variáveis CSS (`:root`)**: centralizam as cores de fundo, texto, destaque e bordas para facilitar ajustes futuros.
+- **Grade responsiva (`.grade-conselhos`)**: usa `display: grid` com `repeat(auto-fit, minmax(300px, 1fr))`, organizando os 10 cartões automaticamente em colunas conforme o tamanho da tela.
+- **Cartões (`.card-conselho`)**: dão destaque ao conselho traduzido em português, exibem o número de ordem e o ID da API no topo, e mostram a versão original em inglês na parte inferior em itálico.
+- **Interatividade**: leve elevação e mudança na cor da borda ao passar o mouse (`:hover`).
+
+---
+
+## Passo 4 — Montar o Gerador de HTML (`main.py`)
+
+Com a entrada da API e o CSS prontos, criamos o **`main.py`** para unir tudo:
+
+1. **Importa** a função `buscar_conselhos` de `api_advice.py`.
+2. **Chama** `buscar_conselhos(quantidade=10)` para obter os 10 conselhos já traduzidos.
+3. **Constrói cada cartão** na função `montar_cards_html()`, usando `html.escape()` para proteger aspas e caracteres especiais dentro do HTML.
+4. **Monta o documento completo** em `gerar_html()`, ligando o `<link rel="stylesheet" href="style.css">`, adicionando cabeçalho, grade de cartões e rodapé com data/hora da geração.
+5. **Salva o resultado** no arquivo `index.html` com codificação `UTF-8`.
+
+---
+
+## Passo 5 — Executar e Visualizar o Resultado (`index.html`)
+
+Ao rodar o script principal:
+
+```powershell
 python main.py
+```
 
-# 4. Abrir a página gerada no navegador padrão
+O Python executa todo o fluxo (consulta a API → traduz os 10 textos → escreve o `index.html`). Depois, basta abrir a página no navegador:
+
+```powershell
 Start-Process .\index.html
+```
+
+Sempre que quiser gerar **10 novos conselhos**, basta rodar `python main.py` novamente e atualizar a página no navegador.
+
+---
+
+## Passo 6 — Preparar para o Repositório Git (`messias/` e `.gitignore`)
+
+Para publicar o projeto na pasta `messias` do repositório `MBA`:
+
+1. Criamos o arquivo `.gitignore` para não enviar arquivos temporários nem o ambiente virtual (`.venv/` e `__pycache__/`).
+2. Organizamos apenas os arquivos fonte e o HTML gerado dentro de `messias/`.
+3. Versionamos e enviamos para o GitHub com:
+
+```powershell
+git add messias
+git commit -m "Adiciona projeto Advice Slip API traduzido na pasta messias"
+git push -u origin main
 ```
