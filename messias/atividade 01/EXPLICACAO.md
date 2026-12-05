@@ -7,7 +7,7 @@ Este documento explica, de forma simples e passo a passo, como foi construído o
 ## Estrutura Final da Pasta
 
 ```text
-messias/
+messias/atividade 01/
 ├── api_advice.py      # Passo 2: entrada da API + tradução
 ├── style.css          # Passo 3: estilos da página e dos cartões
 ├── main.py            # Passo 4: junta os dados e gera o index.html
@@ -116,16 +116,16 @@ Sempre que quiser gerar **10 novos conselhos**, basta rodar `python main.py` nov
 
 ---
 
-## Passo 6 — Preparar para o Repositório Git (`messias/` e `.gitignore`)
+## Passo 6 — Preparar para o Repositório Git (`messias/atividade 01/` e `.gitignore`)
 
-Para publicar o projeto na pasta `messias` do repositório `MBA`:
+Para publicar o projeto na pasta `messias/atividade 01` do repositório `MBA`:
 
 1. Criamos o arquivo `.gitignore` para não enviar arquivos temporários nem o ambiente virtual (`.venv/` e `__pycache__/`).
-2. Organizamos apenas os arquivos fonte e o HTML gerado dentro de `messias/`.
+2. Organizamos apenas os arquivos fonte e o HTML gerado dentro de `messias/atividade 01/`.
 3. Versionamos e enviamos para o GitHub com:
 
 ```powershell
-git add messias
-git commit -m "Adiciona projeto Advice Slip API traduzido na pasta messias"
+git add "messias/atividade 01"
+git commit -m "Organiza atividade 01 dentro de messias/atividade 01"
 git push -u origin main
 ```
